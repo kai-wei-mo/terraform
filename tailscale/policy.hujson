@@ -1,75 +1,65 @@
-// Example/default ACLs for unrestricted connections.
 {
-	// Declare static groups of users. Use autogroups for all users or users with a specific role.
-	// "groups": {
-	//   "group:example": ["alice@example.com", "bob@example.com"],
-	// },
+	"hosts": {
+		"kwm-mbp":    "100.116.102.55",
+		"xps13-9350": "100.112.46.91",
+		"home-lan":   "192.168.86.0/24",
+	},
 
-	// Define the tags which can be applied to devices and by which users.
-	// "tagOwners": {
-	//   "tag:example": ["autogroup:admin"],
-	// },
+	"tagOwners": {
+		"tag:homelab":   ["autogroup:admin"], // k3s nodes, mac-mini-i5, kwm-pc
+		"tag:k3s-burst": ["autogroup:admin"], // terraform-aws/k3s-burst
+		"tag:grokbot":   ["autogroup:admin"],
+	},
 
-	// Define grants that govern access for users, groups, autogroups, tags,
-	// Tailscale IP addresses, and subnet ranges.
+	// implicit deny, explicit grant
 	"grants": [
-		// Allow all connections.
-		// Comment this section out if you want to define specific restrictions.
-		{
-			"src": ["*"],
-			"dst": ["*"],
-			"ip":  ["*"],
-		},
+		// My devices: web apps only.
+		{"src": ["autogroup:member"], "dst": ["tag:homelab"], "ip": ["tcp:80", "tcp:443", "icmp:*"]},
 
-		// Allow users in "group:example" to access "tag:example", but only from
-		// devices that are running macOS and have enabled Tailscale client auto-updating.
-		// {"src": ["group:example"], "dst": ["tag:example"], "ip": ["*"], "srcPosture":["posture:autoUpdateMac"]},
+		// The Mac administers everything: SSH, Samba, apiserver, node metrics.
+		{"src": ["kwm-mbp"], "dst": ["tag:homelab"], "ip": ["tcp:22", "tcp:445", "tcp:16443", "tcp:9100", "tcp:9633"]},
+		{"src": ["kwm-mbp"], "dst": ["home-lan"], "ip": ["*"]},
+
+		// k3s between nodes: flannel VXLAN, apiserver (join port and the port agents switch to),
+		// kubelet, node-exporter, and Harbor pulls through Traefik.
+		{
+			"src": ["tag:homelab", "tag:k3s-burst"],
+			"dst": ["tag:homelab", "tag:k3s-burst"],
+			"ip":  ["udp:8472", "tcp:10250", "tcp:9100", "icmp:*"],
+		},
+		{"src": ["tag:homelab", "tag:k3s-burst"], "dst": ["tag:homelab"], "ip": ["tcp:443", "tcp:6443", "tcp:16443"]},
+
+		// Only needs plane.home.chaewon.io. Every *.home.chaewon.io app shares this address and port,
+		// so the network layer cannot narrow it to Plane.
+		{"src": ["tag:grokbot"], "dst": ["xps13-9350"], "ip": ["tcp:443"]},
 	],
 
-	// Define postures that will be applied to all rules without any specific
-	// srcPosture definition.
-	// "defaultSrcPosture": [
-	//      "posture:anyMac",
-	// ],
-
-	// Define device posture rules requiring devices to meet
-	// certain criteria to access parts of your system.
-	// "postures": {
-	//      // Require devices running macOS, a stable Tailscale
-	//      // version and auto update enabled for Tailscale.
-	//  "posture:autoUpdateMac": [
-	//      "node:os == 'macos'",
-	//      "node:tsReleaseTrack == 'stable'",
-	//      "node:tsAutoUpdate",
-	//  ],
-	//      // Require devices running macOS and a stable
-	//      // Tailscale version.
-	//  "posture:anyMac": [
-	//      "node:os == 'macos'",
-	//      "node:tsReleaseTrack == 'stable'",
-	//  ],
-	// },
-
-	// Define users and devices that can use Tailscale SSH.
 	"ssh": [
-		// Allow all users to SSH into their own devices in check mode.
-		// Comment this section out if you want to define specific restrictions.
-		{
-			"action": "check",
-			"src":    ["autogroup:member"],
-			"dst":    ["autogroup:self"],
-			"users":  ["autogroup:nonroot", "root"],
-		},
+		{"action": "check", "src": ["autogroup:member"], "dst": ["tag:homelab"], "users": ["kwm", "ansible"]},
 	],
 
-	"tagOwners": {"tag:grokbot": []},
-
-	// Test access rules every time they're saved.
-	// "tests": [
-	//   {
-	//       "src": "alice@example.com",
-	//       "accept": ["tag:example"],
-	//       "deny": ["100.101.102.103:443"],
-	//   },
-	// ],
+	// avoid locking myself out lol
+	"tests": [
+		{
+			"src":    "kwm-mbp",
+			"accept": ["tag:homelab:22", "tag:homelab:443", "tag:homelab:445", "tag:homelab:16443"],
+			"deny":   ["tag:homelab:2049", "tag:homelab:10250"],
+		},
+		{
+			"src":    "tag:homelab",
+			"accept": ["tag:homelab:443", "tag:homelab:6443", "tag:homelab:10250", "tag:homelab:16443"],
+			"deny":   ["tag:homelab:22", "tag:homelab:445", "kwm-mbp:22"],
+		},
+		{"src": "tag:homelab", "proto": "udp", "accept": ["tag:homelab:8472", "tag:k3s-burst:8472"]},
+		{
+			"src":    "tag:k3s-burst",
+			"accept": ["tag:homelab:443", "tag:homelab:16443"],
+			"deny":   ["tag:homelab:22", "tag:homelab:445", "kwm-mbp:22"],
+		},
+		{
+			"src":    "tag:grokbot",
+			"accept": ["xps13-9350:443"],
+			"deny":   ["xps13-9350:22", "xps13-9350:80", "xps13-9350:445", "xps13-9350:16443", "kwm-mbp:22"],
+		},
+	],
 }
