@@ -6,9 +6,9 @@
 	},
 
 	"tagOwners": {
-		"tag:homelab":   ["autogroup:admin"], // k3s nodes, mac-mini-i5, kwm-pc
-		"tag:k3s-burst": ["autogroup:admin"], // terraform-aws/k3s-burst
-		"tag:grokbot":   ["autogroup:admin"],
+		"tag:homelab":       ["autogroup:admin"], // k3s nodes, mac-mini-i5, kwm-pc
+		"tag:k3s-burst-aws": ["autogroup:admin"], // ../k3s-burst-aws
+		"tag:grokbot":       ["autogroup:admin"],
 	},
 
 	// implicit deny, explicit grant
@@ -23,11 +23,11 @@
 		// k3s between nodes: flannel VXLAN, apiserver (join port and the port agents switch to),
 		// kubelet, node-exporter, and Harbor pulls through Traefik.
 		{
-			"src": ["tag:homelab", "tag:k3s-burst"],
-			"dst": ["tag:homelab", "tag:k3s-burst"],
+			"src": ["tag:homelab", "tag:k3s-burst-aws"],
+			"dst": ["tag:homelab", "tag:k3s-burst-aws"],
 			"ip":  ["udp:8472", "tcp:10250", "tcp:9100", "icmp:*"],
 		},
-		{"src": ["tag:homelab", "tag:k3s-burst"], "dst": ["tag:homelab"], "ip": ["tcp:443", "tcp:6443", "tcp:16443"]},
+		{"src": ["tag:homelab", "tag:k3s-burst-aws"], "dst": ["tag:homelab"], "ip": ["tcp:443", "tcp:6443", "tcp:16443"]},
 
 		// Only needs plane.home.chaewon.io. Every *.home.chaewon.io app shares this address and port,
 		// so the network layer cannot narrow it to Plane.
@@ -50,9 +50,9 @@
 			"accept": ["tag:homelab:443", "tag:homelab:6443", "tag:homelab:10250", "tag:homelab:16443"],
 			"deny":   ["tag:homelab:22", "tag:homelab:445", "kwm-mbp:22"],
 		},
-		{"src": "tag:homelab", "proto": "udp", "accept": ["tag:homelab:8472", "tag:k3s-burst:8472"]},
+		{"src": "tag:homelab", "proto": "udp", "accept": ["tag:homelab:8472", "tag:k3s-burst-aws:8472"]},
 		{
-			"src":    "tag:k3s-burst",
+			"src":    "tag:k3s-burst-aws",
 			"accept": ["tag:homelab:443", "tag:homelab:16443"],
 			"deny":   ["tag:homelab:22", "tag:homelab:445", "kwm-mbp:22"],
 		},

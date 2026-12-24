@@ -1,0 +1,56 @@
+#!/bin/bash
+# If any step fails the node never registers, and cluster-autoscaler terminates it after 15 minutes.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+export HOME=/root # unset under cloud-init, and snap needs it
+
+imds() {
+  curl -fsS -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" "http://169.254.169.254/latest/meta-data/$1"
+}
+IMDS_TOKEN=$(curl -fsS -X PUT -H "X-aws-ec2-metadata-token-ttl-seconds: 600" http://169.254.169.254/latest/api/token)
+INSTANCE_ID=$(imds instance-id)
+AZ=$(imds placement/availability-zone)
+
+snap wait system seed.loaded
+snap install aws-cli --classic
+secret() {
+  /snap/bin/aws ssm get-parameter --region "${aws_region}" --name "${ssm_prefix}/$1" \
+    --with-decryption --query Parameter.Value --output text
+}
+
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
+apt-get update -qq
+apt-get install -y -qq -o DPkg::Lock::Timeout=300 "tailscale=${tailscale_version}*"
+
+# The secret is an OAuth client secret, which needs the tag. Ephemeral: the machine leaves the tailnet once it is gone.
+TS_SECRET=$(secret tailscale-oauth-secret)
+tailscale up --auth-key="$TS_SECRET?ephemeral=true&preauthorized=true" \
+  --advertise-tags=tag:k3s-burst-aws --hostname="ec2-$INSTANCE_ID"
+NODE_IP=$(tailscale ip -4)
+
+K3S_TOKEN_VALUE=$(secret k3s-token)
+umask 077
+mkdir -p /etc/rancher/k3s
+secret registries-yaml > /etc/rancher/k3s/registries.yaml
+cat > /etc/rancher/k3s/config.yaml <<EOF
+server: "${k3s_server_url}"
+token: "$K3S_TOKEN_VALUE"
+node-name: "ec2-$INSTANCE_ID"
+node-ip: "$NODE_IP"
+flannel-iface: tailscale0
+node-label:
+  - "owner=kwm"
+  - "${capacity_type_key}=${capacity_type}"
+  - "topology.kubernetes.io/region=${aws_region}"
+  - "topology.kubernetes.io/zone=$AZ"
+node-taint:
+  - "${capacity_type_key}=${capacity_type}:NoSchedule"
+kubelet-arg:
+  # How cluster-autoscaler matches this node to its EC2 instance.
+  - "provider-id=aws:///$AZ/$INSTANCE_ID"
+EOF
+umask 022
+
+curl -fsSL "https://raw.githubusercontent.com/k3s-io/k3s/${replace(k3s_version, "+", "%2B")}/install.sh" -o /root/k3s-install.sh
+INSTALL_K3S_VERSION="${k3s_version}" INSTALL_K3S_EXEC=agent sh /root/k3s-install.sh
