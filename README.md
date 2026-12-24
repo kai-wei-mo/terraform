@@ -1,4 +1,4 @@
-# terraform-aws
+# terraform
 
 Personal AWS infrastructure managed with Terraform. Each top-level directory is a standalone root module with its own state.
 

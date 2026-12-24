@@ -51,8 +51,8 @@ From `homelab-core-infra/jenkins/` after apply (do not commit plaintext):
 
 ```bash
 # AWS provisioner keys
-AK=$(terraform -chdir=../../terraform-aws/jenkins output -raw access_key_id)
-SK=$(terraform -chdir=../../terraform-aws/jenkins output -raw secret_access_key)
+AK=$(terraform -chdir=../../terraform/jenkins output -raw access_key_id)
+SK=$(terraform -chdir=../../terraform/jenkins output -raw secret_access_key)
 kubectl create secret generic jenkins-aws -n jenkins \
   --from-literal=access-key-id="$AK" \
   --from-literal=secret-access-key="$SK" \
@@ -60,7 +60,7 @@ kubectl create secret generic jenkins-aws -n jenkins \
 unset AK SK
 
 # SSH private key
-terraform -chdir=../../terraform-aws/jenkins output -raw ssh_private_key \
+terraform -chdir=../../terraform/jenkins output -raw ssh_private_key \
   > /tmp/jenkins-ec2-ssh.pem
 chmod 600 /tmp/jenkins-ec2-ssh.pem
 kubectl create secret generic jenkins-ec2-ssh -n jenkins \
@@ -72,10 +72,10 @@ rm -f /tmp/jenkins-ec2-ssh.pem
 Then fill these into `values-custom.yaml` JCasC placeholders and regen `install.yaml`:
 
 ```bash
-terraform -chdir=../../terraform-aws/jenkins output -raw connectivity_test_ami_id
-terraform -chdir=../../terraform-aws/jenkins output -raw security_group_id
-terraform -chdir=../../terraform-aws/jenkins output -raw subnet_id
-terraform -chdir=../../terraform-aws/jenkins output -raw instance_profile_arn
+terraform -chdir=../../terraform/jenkins output -raw connectivity_test_ami_id
+terraform -chdir=../../terraform/jenkins output -raw security_group_id
+terraform -chdir=../../terraform/jenkins output -raw subnet_id
+terraform -chdir=../../terraform/jenkins output -raw instance_profile_arn
 ```
 
 See `homelab-core-infra/jenkins/README.md` for the full Jenkins wiring.
