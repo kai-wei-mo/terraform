@@ -1,6 +1,6 @@
 # cloudflare
 
-This Terraform manages the `chaewon.io` zone's DNS records, `www` redirect, HTTPS and robots.txt settings, and `chaewon` tunnel.
+This Terraform manages the `chaewon.io` zone's DNS records, go links, `www` redirect, HTTPS and robots.txt settings, and `chaewon` tunnel.
 
 ## Apply
 
