@@ -93,3 +93,8 @@ import {
   to = cloudflare_bot_management.main
   id = "c1323a0c615e2e3bcf42fea37d77211c"
 }
+
+import {
+  to = cloudflare_dns_record.google_search_console
+  id = "c1323a0c615e2e3bcf42fea37d77211c/f65abc822d08e131872df7d84b493e79"
+}

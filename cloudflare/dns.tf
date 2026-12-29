@@ -92,3 +92,12 @@ resource "cloudflare_dns_record" "dmarc" {
   ttl     = 3600
   proxied = false
 }
+
+resource "cloudflare_dns_record" "google_search_console" {
+  zone_id = cloudflare_zone.main.id
+  name    = "chaewon.io"
+  type    = "TXT"
+  content = "\"google-site-verification=ONVB8NbG1aDqUrr1lbph0D1AmzJH5DVQv-1ABtE6FAg\""
+  ttl     = 3600
+  proxied = false
+}
