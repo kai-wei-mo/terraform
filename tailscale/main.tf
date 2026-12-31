@@ -13,10 +13,6 @@ resource "tailscale_tailnet_settings" "this" {
   https_enabled                               = false
 }
 
-resource "tailscale_dns_configuration" "this" {
-  magic_dns = true
-}
-
 # --- Devices (each must already have joined the tailnet) ---
 
 data "tailscale_device" "this" {
